@@ -25,6 +25,15 @@ export const routes = [
     colors: ['#151f38', '#485780', '#b8b9de', '#52577f', '#303855', '#c7bfee', '#67678d', '#2d314b'] },
 ];
 
+export const pilots = [
+  { id: 'pip', name: 'Pip', color: '#c7eb9e', shell: '#415c4d', style: 'antenna' },
+  { id: 'nova', name: 'Nova', color: '#f0bb8d', shell: '#84514f', style: 'crest' },
+  { id: 'bolt', name: 'Bolt', color: '#a8d5ed', shell: '#465e8a', style: 'earmuffs' },
+  { id: 'mote', name: 'Mote', color: '#d4b6ef', shell: '#665185', style: 'horns' },
+  { id: 'echo', name: 'Echo', color: '#aee5d2', shell: '#39706b', style: 'visor' },
+  { id: 'sol', name: 'Sol', color: '#efdc90', shell: '#7d6543', style: 'cap' },
+];
+
 export const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 export const ease = (value) => {
   const t = clamp(value, 0, 1);
