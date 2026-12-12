@@ -44,3 +44,40 @@ export function routePlot(canvas, route) {
   ctx.lineWidth = 1.7;
   ctx.stroke();
 }
+
+export function tracePlot(canvas, frames, index, moment) {
+  const { ctx, width, height } = fit(canvas, true);
+  if (!width || !height || !frames.length) return;
+  const first = frames[0].time;
+  const duration = Math.max(.01, frames[frames.length - 1].time - first);
+  const speedMax = Math.max(12, ...frames.map(frame => frame.speed));
+  const position = time => 5 + (time - first) / duration * (width - 10);
+  ctx.clearRect(0, 0, width, height);
+  ctx.strokeStyle = '#ffffff1e';
+  for (const fraction of [.25, .5, .75]) {
+    ctx.beginPath();
+    ctx.moveTo(0, height * fraction);
+    ctx.lineTo(width, height * fraction);
+    ctx.stroke();
+  }
+  for (const [read, color] of [
+    [frame => frame.speed / speedMax, '#e6e3ed'],
+    [frame => frame.gas, '#daf69e'],
+    [frame => frame.brake, '#f1a193'],
+  ]) {
+    ctx.beginPath();
+    frames.forEach((frame, i) => {
+      const x = position(frame.time);
+      const y = height - 5 - read(frame) * (height - 10);
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.35;
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#e7bae570';
+  ctx.fillRect(position(moment) - .5, 0, 1, height);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(position(frames[index].time), 0, 1, height);
+}
