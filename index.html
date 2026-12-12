@@ -1,447 +1,146 @@
-<html>
+<!doctype html>
+<html lang="en">
 <head>
   <meta charset="UTF-8">
-  
-  <!-- Custom Play Screen Styles -->
-  <link rel="stylesheet" type="text/css" href="playscreen.css">
-  
-  <script language="javascript" type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/0.5.8/p5.min.js"></script>
-  <script language="javascript" src="https://cdn.jsdelivr.net/npm/box2dweb@2.1.0-b/box2d.js"></script>
-
-  <script language="javascript" type="text/javascript" src="sketch.js"></script>
-  <script language="javascript" type="text/javascript" src="Wheel.js"></script>
-  <script language="javascript" type="text/javascript" src="Car.js"></script>
-  <script language="javascript" type="text/javascript" src="Ground.js"></script>
-  <script language="javascript" type="text/javascript" src="Person.js"></script>
-  
-  <!-- Custom Play Screen Scripts -->
-  <script language="javascript" type="text/javascript" src="playscreen.js"></script>
-  <script language="javascript" type="text/javascript" src="playscreen-integration.js"></script>
-
-  <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-    }
-    
-    body, html {
-      margin: 0;
-      padding: 0;
-      background: #87CEEB;
-      font-family: Arial, sans-serif;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-    }
-    
-    #main {
-      position: relative;
-      width: 100vw;
-      height: 100vh;
-    }
-    
-    #controls {
-      position: absolute;
-      bottom: 20px;
-      left: 50%;
-      transform: translateX(-50%);
-      display: flex;
-      gap: 100px;
-      z-index: 100;
-    }
-    
-    .pedal {
-      width: 120px;
-      height: 120px;
-      border-radius: 15px;
-      border: 4px solid #333;
-      background: linear-gradient(145deg, #ddd, #999);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 16px;
-      font-weight: bold;
-      color: #333;
-      cursor: pointer;
-      user-select: none;
-      box-shadow: 0 8px 16px rgba(0,0,0,0.3);
-      transition: all 0.1s ease;
-    }
-    
-    .pedal:active {
-      transform: translateY(4px);
-      box-shadow: 0 4px 8px rgba(0,0,0,0.3);
-      background: linear-gradient(145deg, #ccc, #888);
-    }
-    
-    #brakeBtn {
-      background: linear-gradient(145deg, #ff6b6b, #cc5555);
-      color: white;
-    }
-    
-    #brakeBtn:active {
-      background: linear-gradient(145deg, #ee5555, #bb4444);
-    }
-    
-    #gasBtn {
-      background: linear-gradient(145deg, #51cf66, #40a954);
-      color: white;
-    }
-    
-    #gasBtn:active {
-      background: linear-gradient(145deg, #45c25a, #3a9648);
-    }
-
-    #info {
-      position: absolute;
-      top: 20px;
-      left: 20px;
-      color: white;
-      font-size: 24px;
-      background: rgba(0,0,0,0.7);
-      padding: 15px;
-      border-radius: 10px;
-      z-index: 100;
-      font-weight: bold;
-    }
-    
-    #levelInfo {
-      position: absolute;
-      top: 20px;
-      right: 20px;
-      color: white;
-      font-size: 20px;
-      background: rgba(0,0,0,0.7);
-      padding: 15px;
-      border-radius: 10px;
-      z-index: 100;
-      font-weight: bold;
-      text-align: right;
-    }
-    
-    #gameOverScreen {
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      background: rgba(0, 0, 0, 0.9);
-      display: none;
-      justify-content: center;
-      align-items: center;
-      z-index: 1000;
-      color: white;
-      text-align: center;
-    }
-    
-    .crash-container {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 60px;
-      max-width: 1200px;
-      width: 90%;
-    }
-    
-    .ufo-section {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      flex: 1;
-      max-width: 500px;
-    }
-    
-    .ufo-image {
-      width: 200px;
-      height: 125px;
-      background-image: url('https://cyberlife-stograge-cos-standard.s3.jp-tok.cloud-object-storage.appdomain.cloud/games/bbda4b03-6bd0-4554-837f-51a11a3a6fc8/assets/1749119391652-ufo.png');
-      background-size: contain;
-      background-repeat: no-repeat;
-      background-position: center;
-      margin-bottom: 20px;
-      animation: float 2s ease-in-out infinite;
-    }
-    
-    @keyframes float {
-      0%, 100% { transform: translateY(0px); }
-      50% { transform: translateY(-10px); }
-    }
-    
-    .speech-bubble {
-      position: relative;
-      background: #ffffff;
-      color: #333;
-      padding: 20px;
-      border-radius: 20px;
-      max-width: 400px;
-      font-size: 16px;
-      line-height: 1.4;
-      box-shadow: 0 5px 15px rgba(0,0,0,0.3);
-      text-align: left;
-    }
-    
-    .speech-bubble::before {
-      content: '';
-      position: absolute;
-      top: -15px;
-      left: 50%;
-      transform: translateX(-50%);
-      width: 0;
-      height: 0;
-      border-left: 15px solid transparent;
-      border-right: 15px solid transparent;
-      border-bottom: 15px solid #ffffff;
-    }
-    
-    .speech-bubble .ufo-title {
-      font-weight: bold;
-      color: #4a90e2;
-      margin-bottom: 10px;
-      font-size: 18px;
-    }
-    
-    .crash-details {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      flex: 1;
-      max-width: 500px;
-    }
-    
-    .crash-details h1 {
-      font-size: 72px;
-      color: #ff6b6b;
-      margin-bottom: 30px;
-      text-shadow: 3px 3px 6px rgba(0,0,0,0.5);
-    }
-    
-    .crash-details .score {
-      font-size: 36px;
-      margin: 15px 0;
-      color: #51cf66;
-    }
-    
-    .crash-details .restart {
-      font-size: 28px;
-      margin-top: 30px;
-      padding: 15px 30px;
-      background: #51cf66;
-      color: white;
-      border: none;
-      border-radius: 10px;
-      cursor: pointer;
-      font-weight: bold;
-      transition: background 0.2s;
-    }
-    
-    .crash-details .restart:hover {
-      background: #40a954;
-    }
-    
-    .crash-details .restart-hint {
-      margin-top: 20px;
-      font-size: 18px;
-      opacity: 0.8;
-    }
-    
-    #levelCompleteScreen {
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      background: rgba(0, 100, 0, 0.8);
-      display: none;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
-      z-index: 1000;
-      color: white;
-      text-align: center;
-    }
-    
-    #levelCompleteScreen h1 {
-      font-size: 72px;
-      color: #51cf66;
-      margin-bottom: 20px;
-      text-shadow: 3px 3px 6px rgba(0,0,0,0.5);
-    }
-    
-    #levelCompleteScreen .info {
-      font-size: 36px;
-      margin: 15px 0;
-      text-align: center;
-    }
-    
-    #levelCompleteScreen .next-level {
-      font-size: 28px;
-      margin: 20px 0;
-      color: #ffeb3b;
-    }
-    
-    #levelCompleteScreen .button {
-      font-size: 32px;
-      margin: 20px 10px;
-      padding: 15px 30px;
-      border: none;
-      border-radius: 10px;
-      cursor: pointer;
-      font-weight: bold;
-      transition: background 0.2s;
-    }
-    
-    #levelCompleteScreen .next-btn {
-      background: #51cf66;
-      color: white;
-    }
-    
-    #levelCompleteScreen .next-btn:hover {
-      background: #40a954;
-    }
-    
-    #levelCompleteScreen .restart-btn {
-      background: #ff9800;
-      color: white;
-    }
-    
-    #levelCompleteScreen .restart-btn:hover {
-      background: #f57c00;
-    }
-    
-    /* Vertical Gas and Brake Indicators */
-    .vertical-indicator {
-      position: absolute;
-      top: 50%;
-      transform: translateY(-50%);
-      width: 40px;
-      height: 300px;
-      border: 3px solid #333;
-      border-radius: 20px;
-      background: rgba(0, 0, 0, 0.3);
-      z-index: 200;
-      display: flex;
-      flex-direction: column-reverse;
-      overflow: hidden;
-    }
-    
-    .vertical-indicator.left {
-      left: 20px;
-    }
-    
-    .vertical-indicator.right {
-      right: 20px;
-    }
-    
-    .indicator-fill {
-      width: 100%;
-      transition: height 0.1s ease;
-      border-radius: 0 0 17px 17px;
-    }
-    
-    .indicator-fill.gas {
-      background: linear-gradient(to top, #51cf66, #40a954);
-    }
-    
-    .indicator-fill.brake {
-      background: linear-gradient(to top, #ff6b6b, #cc5555);
-    }
-    
-    .indicator-label {
-      position: absolute;
-      top: -40px;
-      left: 50%;
-      transform: translateX(-50%);
-      color: white;
-      font-weight: bold;
-      font-size: 14px;
-      text-shadow: 2px 2px 4px rgba(0,0,0,0.7);
-      text-align: center;
-      white-space: nowrap;
-    }
-    
-    .indicator-percentage {
-      position: absolute;
-      bottom: -30px;
-      left: 50%;
-      transform: translateX(-50%);
-      color: white;
-      font-weight: bold;
-      font-size: 16px;
-      text-shadow: 2px 2px 4px rgba(0,0,0,0.7);
-      text-align: center;
-    }
-  </style>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#10111b">
+  <meta name="description" content="Drive a rover through six alien routes. Your UFO spotter follows your run and shows you what happened if you crash.">
+  <title>Alien Hillride</title>
+  <link rel="icon" href="./assets/sprites/ufo.png">
+  <link rel="stylesheet" href="./src/ui/styles.css">
+  <script type="module" src="./src/main.js"></script>
 </head>
 <body>
-  <div id="main">
-    <div id="gameCanvas"></div>
-    
-    <!-- Vertical Gas and Brake Indicators -->
-    <div class="vertical-indicator right" id="gasIndicator">
-      <div class="indicator-fill gas" id="gasFill"></div>
-      <div class="indicator-label">GAS</div>
-      <div class="indicator-percentage" id="gasPercentage">0%</div>
-    </div>
-    
-    <div class="vertical-indicator left" id="brakeIndicator">
-      <div class="indicator-fill brake" id="brakeFill"></div>
-      <div class="indicator-label">BRAKE</div>
-      <div class="indicator-percentage" id="brakePercentage">0%</div>
-    </div>
-    
-    <div id="info">
-      <div>Distance: <span id="distance">0</span>m</div>
-      <div>Speed: <span id="speed">0</span> km/h</div>
-      <div>Remaining: <span id="remainingDistance">2000</span>m</div>
-    </div>
-    
-    <div id="levelInfo">
-      <div>Level <span id="currentLevelNum">1</span></div>
-      <div><span id="currentLevelName">Countryside</span></div>
-      <div>Best: <span id="levelBestScore">0</span>m</div>
-    </div>
-    
-    <div id="controls">
-      <div class="pedal" id="brakeBtn">BRAKE</div>
-      <div class="pedal" id="gasBtn">GAS</div>
-    </div>
-    
-    <div id="gameOverScreen">
-      <div class="crash-container">
-        <div class="ufo-section">
-          <div class="ufo-image"></div>
-          <div class="speech-bubble">
-            <div class="ufo-title">🛸 UFO AI Analysis</div>
-            <div id="ufoAdvice">Analyzing crash data...</div>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="icon-orbit" viewBox="0 0 32 32">
+      <path d="M9 16c0-4 2.7-7 7-7s7 3 7 7M6 16c-2.8 1.1-4 2.3-4 3.5C2 22 8.3 24 16 24s14-2 14-4.5c0-1.2-1.2-2.4-4-3.5M6 16c2.6 1.2 6.2 2 10 2s7.4-.8 10-2M11 27l-1 2m11-2 1 2"/>
+    </symbol>
+    <symbol id="icon-left" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></symbol>
+    <symbol id="icon-right" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></symbol>
+    <symbol id="icon-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+    <symbol id="icon-play" viewBox="0 0 24 24"><path d="m8 5 12 7-12 7Z"/></symbol>
+    <symbol id="icon-pause" viewBox="0 0 24 24"><path d="M9 6v12m6-12v12"/></symbol>
+    <symbol id="icon-keys" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.1m4 0h.1m4 0h.1m3 0h.1M8 14h8"/></symbol>
+    <symbol id="icon-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="icon-flag" viewBox="0 0 24 24"><path d="M5 21V4m0 1c5-3 8 3 14 0v10c-6 3-9-3-14 0"/></symbol>
+  </svg>
+  <main id="hangar">
+    <header class="topbar">
+      <div class="wordmark"><svg class="icon"><use href="#icon-orbit"/></svg><span>Alien Hillride</span></div>
+      <button type="button" id="help-open" class="quiet-button"><svg class="icon"><use href="#icon-keys"/></svg> Controls</button>
+    </header>
+    <div class="launch">
+      <canvas id="launch-scene" class="scene" aria-hidden="true"></canvas>
+      <div class="launch-shade"></div>
+      <div class="launch-layout content-width">
+        <section class="intro" aria-labelledby="title">
+          <h1 id="title">Alien<br><span>Hillride</span></h1>
+          <p>Take the rover over alien terrain. Your UFO spotter follows every jump and helps you learn from every crash.</p>
+          <button type="button" class="primary launch-button" id="launch-button" disabled>
+            <svg class="icon"><use href="#icon-play"/></svg><span id="launch-label">Starting up</span><svg class="icon launch-arrow"><use href="#icon-arrow"/></svg>
+          </button>
+        </section>
+        <section class="route-panel" aria-labelledby="route-select-title">
+          <div class="panel-top"><h2 id="route-select-title">Select terrain</h2><span id="route-index"></span></div>
+          <div class="route-plot"><canvas id="route-profile" aria-hidden="true"></canvas><span id="route-difficulty"></span></div>
+          <div class="route-copy" aria-live="polite">
+            <h3 id="route-name"></h3>
+            <p id="route-description"></p>
+            <dl class="route-specs">
+              <div><dt>Distance</dt><dd id="route-distance"></dd></div>
+              <div><dt>Surface</dt><dd id="route-surface"></dd></div>
+              <div><dt id="route-best-label">Best run</dt><dd id="route-best"></dd></div>
+            </dl>
           </div>
-        </div>
-        <div class="crash-details">
-          <h1>CRASHED!</h1>
-          <div class="score">Final Distance: <span id="finalDistance">0</span>m</div>
-          <div class="score">Best Score: <span id="bestScore">0</span>m</div>
-          <button class="restart" id="restartBtn">RESTART LEVEL</button>
-          <div class="restart-hint">Press R to restart</div>
-        </div>
+          <div class="route-navigation">
+            <button id="route-prev" class="icon-button" type="button" aria-label="Previous terrain"><svg class="icon"><use href="#icon-left"/></svg></button>
+            <div id="route-dots" class="route-dots" aria-label="Terrains"></div>
+            <button id="route-next" class="icon-button" type="button" aria-label="Next terrain"><svg class="icon"><use href="#icon-right"/></svg></button>
+          </div>
+        </section>
       </div>
     </div>
-    
-    <div id="levelCompleteScreen">
-      <h1>LEVEL COMPLETED!</h1>
-      <div class="info">Level: <span id="completedLevelName">Countryside</span></div>
-      <div class="info">Distance: <span id="completedDistance">0</span>m</div>
-      <div class="info">Best Score: <span id="completedBestScore">0</span>m</div>
-      <div>
-        <button id="nextLevelBtn" class="button next-btn">NEXT LEVEL</button>
-        <button id="restartCurrentBtn" class="button restart-btn">RESTART LEVEL</button>
+    <div class="hangar-footer content-width">
+      <section class="crew" aria-labelledby="crew-title"><h2 id="crew-title">Choose your pilot</h2><div id="pilots" class="pilots"></div></section>
+      <div class="quick-keys" aria-label="Keyboard controls">
+        <div><kbd>←</kbd><span>Brake / reverse</span></div>
+        <div><kbd>→</kbd><span>Throttle</span></div>
+        <div><kbd>Esc</kbd><span>Pause</span></div>
       </div>
-      <div style="margin-top: 20px; font-size: 18px; opacity: 0.8;">Press N for next level or R to restart</div>
     </div>
-  </div>
+    <noscript><p class="noscript">Enable JavaScript to play Alien Hillride.</p></noscript>
+  </main>
 
-  <script>
-    // The event listeners are now handled in sketch.js
-    // This script section can be simplified or removed
-  </script>
+  <main id="drive" hidden aria-label="Drive">
+    <canvas id="drive-scene" class="scene" aria-hidden="true"></canvas>
+    <div class="hud">
+      <div class="drive-status">
+        <div class="drive-route"><svg class="icon"><use href="#icon-flag"/></svg><span id="drive-route"></span></div>
+        <div class="hud-numbers"><span id="drive-speed">0</span> <span class="units">km/h</span><span id="drive-distance"></span></div>
+        <div class="progress" id="drive-progress" role="progressbar" aria-label="Route progress"><div></div></div>
+      </div>
+      <button type="button" id="pause" class="icon-button pause-button" aria-label="Pause"><svg class="icon"><use href="#icon-pause"/></svg></button>
+    </div>
+    <div class="scout-message">
+      <img src="./assets/sprites/ufo.png" alt="" width="37" height="27">
+      <div><strong>UFO spotter</strong><span id="scout-state">Escort</span><p id="scout-cue" aria-live="polite"></p></div>
+    </div>
+    <div class="pedals">
+      <button type="button" class="pedal" id="brake" aria-label="Brake, reverse, or pitch nose down in the air"><svg class="icon"><use href="#icon-left"/></svg><span>Brake</span><i></i></button>
+      <span id="drive-tip">In the air, tap throttle to raise the nose or brake to lower it.</span>
+      <button type="button" class="pedal pedal-gas" id="gas" aria-label="Throttle or pitch nose up in the air"><span>Throttle</span><svg class="icon"><use href="#icon-right"/></svg><i></i></button>
+    </div>
+  </main>
+
+  <dialog id="controls" class="sheet" aria-labelledby="controls-title">
+    <div class="sheet-title"><h2 id="controls-title">Controls</h2><button type="button" class="icon-button" id="help-close" aria-label="Close controls"><svg class="icon"><use href="#icon-close"/></svg></button></div>
+    <dl class="control-list">
+      <div><dt>Throttle</dt><dd><kbd>→</kbd> <kbd>D</kbd> <kbd>Space</kbd> or right trigger</dd></div>
+      <div><dt>Brake / reverse</dt><dd><kbd>←</kbd> <kbd>A</kbd> or left trigger. Hold at a stop to reverse.</dd></div>
+      <div><dt>Air control</dt><dd>Tap throttle to lift the nose or brake to lower it.</dd></div>
+      <div><dt>Pause</dt><dd><kbd>Esc</kbd> <kbd>P</kbd> or controller Start.</dd></div>
+      <div><dt>Restart</dt><dd><kbd>R</kbd> retries the same terrain.</dd></div>
+    </dl>
+    <p>On touch screens, hold the pedals and release to coast.</p>
+  </dialog>
+
+  <dialog id="paused" class="sheet" aria-labelledby="pause-title">
+    <div class="sheet-title"><h2 id="pause-title">Run paused</h2></div>
+    <div class="sheet-actions"><button type="button" class="primary" id="resume">Resume</button><button type="button" class="quiet-button" id="pause-retry">Restart route</button><button type="button" class="quiet-button" id="pause-hangar">Back to hangar</button></div>
+  </dialog>
+
+  <dialog id="result" class="sheet result-sheet" aria-labelledby="result-title">
+    <div class="result-top">
+      <div class="sheet-title"><h2 id="result-title" tabindex="-1"></h2></div>
+      <p id="result-score"></p>
+    </div>
+    <div id="crash-report">
+      <div class="report-grid">
+        <section class="diagnosis" aria-labelledby="diagnosis-title">
+          <div class="report-source"><img src="./assets/sprites/ufo.png" alt="" width="50" height="37"><div><strong>UFO debrief</strong><span id="confidence"></span></div></div>
+          <h3 id="diagnosis-title"></h3>
+          <p id="diagnosis-why"></p>
+          <h4>Try on your next run</h4>
+          <p id="diagnosis-next"></p>
+          <dl id="evidence" class="route-specs"></dl>
+        </section>
+        <section class="replay" aria-labelledby="replay-title">
+          <h3 id="replay-title">Crash replay</h3>
+          <canvas class="replay-view" id="replay-scene" aria-hidden="true"></canvas>
+          <div class="trace-key" aria-label="Telemetry legend">
+            <span>Speed</span><span>Throttle</span><span>Brake</span><button type="button" id="replay-cause">Cause marker</button>
+          </div>
+          <canvas class="trace-chart" id="trace-chart" aria-hidden="true"></canvas>
+          <div class="replay-scrub"><button type="button" class="icon-button" id="replay-play" aria-label="Play replay"><svg class="icon"><use href="#icon-play"/></svg></button><input id="replay-position" type="range" min="0" value="0" step="1" aria-label="Time before impact"><output id="replay-time" for="replay-position"></output></div>
+          <p id="replay-data"></p>
+        </section>
+      </div>
+    </div>
+    <div class="sheet-actions">
+      <button type="button" class="primary" id="result-next">Next terrain <svg class="icon"><use href="#icon-arrow"/></svg></button>
+      <button type="button" class="primary" id="result-retry">Retry terrain <svg class="icon"><use href="#icon-arrow"/></svg></button>
+      <button type="button" class="quiet-button" id="result-hangar">Back to hangar</button>
+    </div>
+  </dialog>
 </body>
 </html>
