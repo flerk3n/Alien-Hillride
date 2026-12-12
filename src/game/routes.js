@@ -24,3 +24,41 @@ export const routes = [
     surface: 'Moon dust', grip: .78, gravity: 7.8, scale: 1.04, rhythm: 1.07,
     colors: ['#151f38', '#485780', '#b8b9de', '#52577f', '#303855', '#c7bfee', '#67678d', '#2d314b'] },
 ];
+
+export const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+export const ease = (value) => {
+  const t = clamp(value, 0, 1);
+  return t * t * (3 - 2 * t);
+};
+export const wrapAngle = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle));
+
+export function createTerrain(route) {
+  function height(x) {
+    const start = ease((x - 7) / 10);
+    const w = (x - 8) * route.rhythm;
+    const phase = route.seed * .618;
+    const rolls = -1.25 * Math.sin(w * .205) + .64 * Math.sin(w * .37 + phase) +
+      .21 * Math.sin(w * .65 - phase) + .6 * Math.cos(w * .11 + phase);
+    const texture = route.id === 'mesa' ? .067 * Math.sin(w * 1.15) : .035 * Math.cos(w * 1.4);
+    const finish = 1 - ease((x - route.distance + 5) / 12);
+    return (rolls + texture) * route.scale * start * finish;
+  }
+
+  function slope(x) {
+    return (height(x + .04) - height(x - .04)) / .08;
+  }
+
+  function section(x) {
+    if (x < 9) return 'Launch shelf';
+    if (x > route.distance - 6) return 'Finish shelf';
+    const grade = slope(x);
+    const bend = slope(x + 1) - slope(x - 1);
+    if (bend > .34) return 'Crest';
+    if (bend < -.34) return 'Compression';
+    if (grade < -.26) return 'Climb';
+    if (grade > .26) return 'Descent';
+    return 'Traverse';
+  }
+
+  return { height, slope, section };
+}
