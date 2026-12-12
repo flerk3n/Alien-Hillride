@@ -233,3 +233,74 @@ function atmosphere(ctx, width, height, route, sky, travel, launch = false) {
   ridge(ctx, width, height, height * .66, height * .25, travel * .006 + .71, far, travel, .37);
   ridge(ctx, width, height, height * .73, height * .28, travel * .009 + .36, near, travel, .26);
 }
+
+function drawTerrain(ctx, terrain, route, width, height, camera, scale, sprites, launch) {
+  const left = camera.x - 1;
+  const right = camera.x + width / scale + 1;
+  const getY = x => (terrain.height(x) - camera.y) * scale;
+  const getX = x => (x - camera.x) * scale;
+  const [, , , , , edge, soil, base] = route.colors;
+  const surface = ctx.createLinearGradient(0, height * .47, 0, height);
+  surface.addColorStop(0, soil);
+  surface.addColorStop(1, base);
+  const spacing = .22;
+  const firstX = getX(left);
+  const pixelSpacing = spacing * scale;
+  const pointCount = Math.ceil((right - left) / spacing) + 1;
+  const heights = Array.from({ length: pointCount }, (_, i) => getY(left + i * spacing));
+  function trace(depth) {
+    ctx.beginPath();
+    ctx.moveTo(firstX, heights[0] + depth);
+    for (let i = 1; i < pointCount; i++) {
+      const x = firstX + i * pixelSpacing;
+      const drift = Math.sin(x * .023 + camera.x + depth) * depth * .12;
+      ctx.lineTo(x, heights[i] + depth + drift);
+    }
+  }
+  function close() {
+    ctx.lineTo(width + scale * 2, height + 400);
+    ctx.lineTo(-scale * 2, height + 400);
+    ctx.closePath();
+  }
+  trace(0);
+  close();
+  ctx.fillStyle = surface;
+  ctx.fill();
+  ctx.save();
+  ctx.clip();
+  for (let depth = 8; depth < 110; depth += depth * .43 + 4) {
+    trace(depth);
+    ctx.strokeStyle = edge + (depth < 27 ? '2c' : '15');
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+  const first = Math.floor(left * 9);
+  for (let i = first; i < right * 9; i++) {
+    const x = i / 9 + hash(i) * .12;
+    const depth = 7 + hash(i * 3 + 74) * 150;
+    ctx.fillStyle = i % 4 === 0 ? edge + '37' : base + 'ad';
+    ctx.fillRect(getX(x), getY(x) + depth, 1 + hash(i + 9) * 3, 1 + hash(i + 8) * 2);
+  }
+  ctx.restore();
+  trace(0);
+  ctx.strokeStyle = edge;
+  ctx.lineWidth = launch ? 2 : 1.7;
+  ctx.stroke();
+  const grasses = names.slice(5);
+  for (let i = Math.floor(left * 1.3); i < right * 1.3; i++) {
+    if (hash(i * 2 + 8) < .38) continue;
+    const x = (i + hash(i)) / 1.3;
+    const image = sprites[grasses[Math.floor(hash(i + 31) * grasses.length)]];
+    const size = scale * (.22 + hash(i - 3) * .33);
+    if (route.id === 'moss' && image) {
+      ctx.drawImage(image, getX(x) - size / 2, getY(x) - size * .64, size, size * .73);
+    } else {
+      ctx.fillStyle = edge + 'ab';
+      ctx.beginPath();
+      ctx.moveTo(getX(x) - size * .36, getY(x));
+      ctx.lineTo(getX(x), getY(x) - size * .39);
+      ctx.lineTo(getX(x) + size * .26, getY(x));
+      ctx.fill();
+    }
+  }
+}
