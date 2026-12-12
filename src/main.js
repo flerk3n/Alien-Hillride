@@ -153,6 +153,83 @@ function refreshHud() {
   if (time > 7) byId('drive-tip').hidden = true;
 }
 
+function setReplayIndex(index) {
+  const frames = telemetry.frames;
+  replayIndex = Math.max(0, Math.min(index, frames.length - 1));
+  const frame = frames[replayIndex];
+  const seconds = frames[frames.length - 1].time - frame.time;
+  replaySlider.value = replayIndex;
+  replaySlider.setAttribute('aria-valuetext', seconds < .01 ? 'Impact' : seconds.toFixed(2) + ' seconds before impact');
+  setText('replay-time', seconds < .01 ? 'Impact' : '−' + seconds.toFixed(2) + ' s');
+  const tilt = Math.round(frame.tilt * 180 / Math.PI);
+  setText('replay-data', [
+    'Speed ' + Math.round(frame.speed) + ' km/h',
+    'Throttle ' + Math.round(frame.gas * 100) + '%',
+    'Brake ' + Math.round(frame.brake * 100) + '%',
+    'Tilt ' + Math.abs(tilt) + '°' + (tilt ? (tilt > 0 ? ' down' : ' up') : ''),
+    frame.contacts === 0 ? 'Airborne' : frame.contacts + (frame.contacts === 1 ? ' tyre down' : ' tyres down'),
+  ].join(' · '));
+  replayScene.render(run, pilots[selection.pilot], null, 0, frame, true);
+  tracePlot(trace, frames, replayIndex, report.moment);
+}
+
+function markReplay(playing) {
+  replayPlay.setAttribute('aria-label', playing ? 'Pause replay' : 'Play replay');
+  replayPlay.querySelector('use').setAttribute('href', playing ? '#icon-pause' : '#icon-play');
+}
+
+function showResult() {
+  view = 'result';
+  input.allowed = false;
+  input.clear();
+  const complete = run.finished;
+  const record = progress.record(run.route, run.distance, complete ? run.time : null);
+  setText('result-title', complete ? 'Route complete' : 'Run ended');
+  const summary = complete
+    ? [run.route.name, run.time.toFixed(1) + ' s', 'Best ' + record.time.toFixed(1) + ' s', 'Top speed ' + Math.round(run.maxSpeed) + ' km/h']
+    : [run.route.name, Math.floor(run.distance) + ' / ' + run.route.distance + ' m', 'Best ' + Math.floor(record.best) + ' m'];
+  if (complete && run.longestAir >= .45) summary.push('Longest jump ' + run.longestAir.toFixed(1) + ' s');
+  if (complete && run.flips) summary.push(run.flips + (run.flips === 1 ? ' clean flip' : ' clean flips'));
+  setText('result-score', summary.join(' · '));
+  byId('crash-report').hidden = complete;
+  const hasNext = complete && selection.route < routes.length - 1;
+  const next = byId('result-next');
+  const retry = byId('result-retry');
+  next.hidden = !hasNext;
+  retry.classList.toggle('quiet-button', hasNext);
+  retry.classList.toggle('primary', !hasNext);
+  if (!complete) {
+    report = diagnose(run.crash, telemetry.frames);
+    setText('confidence', report.confidence + ' · ' + report.location);
+    setText('diagnosis-title', report.title);
+    setText('diagnosis-why', report.why);
+    setText('diagnosis-next', report.next);
+    const readings = report.evidence.map(([name, value]) => {
+      const pair = document.createElement('div');
+      const term = document.createElement('dt');
+      const definition = document.createElement('dd');
+      term.textContent = name;
+      definition.textContent = value;
+      pair.append(term, definition);
+      return pair;
+    });
+    byId('evidence').replaceChildren(...readings);
+    replaySlider.max = telemetry.frames.length - 1;
+    replayAt = null;
+    markReplay(false);
+  }
+  result.showModal();
+  (complete ? (hasNext ? next : retry) : byId('result-title')).focus({ preventScroll: true });
+  result.scrollTop = 0;
+  if (!complete) setReplayIndex(telemetry.frames.length - 1);
+}
+
+function nextRoute() {
+  if (selection.route >= routes.length - 1) return;
+  selectRoute(selection.route + 1);
+  launch();
+}
+
 function button(id, action) { byId(id).addEventListener('click', action); }
 button('route-prev', () => selectRoute(selection.route - 1));
 button('route-next', () => selectRoute(selection.route + 1));
@@ -163,7 +240,32 @@ button('pause', pause);
 button('resume', resume);
 button('pause-retry', launch);
 button('pause-hangar', goHangar);
+button('result-retry', launch);
+button('result-next', nextRoute);
+button('result-hangar', goHangar);
+button('replay-cause', () => {
+  replayAt = null;
+  markReplay(false);
+  const nearest = telemetry.frames.findIndex(frame => frame.time >= report.moment);
+  setReplayIndex(nearest < 0 ? telemetry.frames.length - 1 : nearest);
+});
+button('replay-play', () => {
+  if (replayAt !== null) {
+    replayAt = null;
+    markReplay(false);
+    return;
+  }
+  if (replayIndex >= telemetry.frames.length - 1) setReplayIndex(0);
+  replayAt = telemetry.frames[replayIndex].time;
+  markReplay(true);
+});
+replaySlider.addEventListener('input', () => {
+  replayAt = null;
+  markReplay(false);
+  setReplayIndex(Number(replaySlider.value));
+});
 pauseDialog.addEventListener('cancel', event => { event.preventDefault(); resume(); });
+result.addEventListener('cancel', event => { event.preventDefault(); goHangar(); });
 
 for (const [index, route] of routes.entries()) {
   const dot = document.createElement('button');
