@@ -146,3 +146,44 @@ kbd { display: inline-grid; place-items: center; min-width: 26px; min-height: 25
 .replay-scrub input { flex: 1; min-width: 0; accent-color: var(--lime); }
 .replay-scrub output { width: 54px; font-size: .76rem; text-align: right; font-variant-numeric: tabular-nums; }
 #replay-data { margin-top: 6px; font-size: .72rem; color: var(--muted); }
+@media (max-width: 1000px) {
+  .content-width { width: calc(100% - 64px); }
+  .launch-layout { gap: 24px; grid-template-columns: minmax(265px, 1fr) minmax(252px, 293px); }
+  .intro h1 { font-size: clamp(5rem, 10vw, 7rem); }
+}
+@media (max-width: 760px) {
+  .content-width { width: calc(100% - 32px); }
+  .topbar { height: 58px; padding-inline: 16px; }
+  .launch .scene, .launch-shade { height: 380px; }
+  .launch-shade { background: linear-gradient(90deg, #121221ca, #12122133 71%, transparent), linear-gradient(0deg, var(--ink), transparent 20%); }
+  .launch-layout { display: block; padding: 0 0 16px; min-height: 0; }
+  .intro { min-height: 360px; padding-top: 39px; padding-bottom: 10px; }
+  .intro h1 { font-size: clamp(4.3rem, 14vw, 6.2rem); }
+  .intro p { font-size: .89rem; max-width: 25ch; margin-top: 20px; }
+  .launch-button { margin-top: 16px; width: 185px; height: 49px; }
+  .route-panel { padding: 13px; }
+  .route-copy p { min-height: 0; }
+  .route-plot { height: 84px; }
+  .hangar-footer { display: block; padding-top: 14px; }
+  .pilots { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .pilot { width: 100%; min-width: 0; }
+  .quick-keys { justify-content: flex-start; margin-top: 14px; }
+}
+@media (max-width: 600px) {
+  .report-grid { grid-template-columns: 1fr; gap: 13px; }
+  #drive-tip { position: absolute; bottom: calc(100% + 4px); left: 0; right: 0; padding: 0 10px; }
+  .pedal { height: 57px; width: min(40vw, 138px); }
+}
+@media (max-width: 360px) {
+  .intro h1 { font-size: 4rem; }
+  .pilot canvas { width: 30px; height: 32px; }
+  .pedal { min-width: 96px; }
+}
+@media (max-height: 490px) and (orientation: landscape) {
+  .drive-status { padding: 6px 10px; }
+  .scout-message { top: max(93px, calc(env(safe-area-inset-top) + 84px)); }
+  #drive-tip { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0s !important; }
+}
