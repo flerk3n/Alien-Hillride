@@ -349,4 +349,47 @@ export class Scene {
       bank: -.09 + Math.sin(frame) * .048 }, scale * .81, this.sprites.ufo, true);
     drawCar(ctx, { x: carX, y: groundY - scale * .84, angle: -.10, wheels: [.54, .58], spin: [.3, .7] }, scale, this.sprites, pilot);
   }
+
+  render(run, pilot, scout, dt, frame = run.car, replay = false) {
+    const { ctx, width, height } = fit(this.canvas);
+    if (!width || !height) return;
+    const scale = clamp(Math.min(width / 13, height / 9.8), 23, 77);
+    const lead = (run.crash && !replay ? 0 : clamp(frame.vx * .29, -1.3, 3.7));
+    const tx = frame.x + lead - width * (width < 600 ? .35 : .37) / scale;
+    const ty = frame.y - height * .60 / scale;
+    const factor = this.smooth ? 1 - Math.exp(-dt * 7) : 1;
+    if (!this.camera || replay) this.camera = { x: tx, y: ty };
+    this.camera.x += (tx - this.camera.x) * factor;
+    this.camera.y += (ty - this.camera.y) * factor;
+    const { x, y } = this.camera;
+    const screen = entity => ({ ...entity, x: (entity.x - x) * scale, y: (entity.y - y) * scale });
+    this.background(ctx, width, height, run.route, x);
+    drawTerrain(ctx, run.terrain, run.route, width, height, this.camera, scale, this.sprites, false);
+    this.flag(ctx, run.route.distance, run.terrain, scale, width);
+    if (scout) drawScout(ctx, screen(scout), scale, this.sprites.ufo, scout.mode !== 'Escort');
+    drawCar(ctx, screen(frame), scale, this.sprites, pilot);
+    if (replay && run.crash && frame.time === run.time) {
+      const contact = screen(run.crash);
+      ctx.beginPath();
+      ctx.arc(contact.x, contact.y, 4, 0, Math.PI * 2);
+      ctx.fillStyle = '#f1a193';
+      ctx.strokeStyle = '#1d1727';
+      ctx.lineWidth = 1.5;
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+
+  flag(ctx, finish, terrain, scale, width) {
+    const x = (finish - this.camera.x) * scale;
+    if (x < -30 || x > width + 30) return;
+    const y = (terrain.height(finish) - this.camera.y) * scale;
+    const cell = .19 * scale;
+    ctx.fillStyle = '#e8ead7';
+    ctx.fillRect(x, y - scale * 2.4, .044 * scale, scale * 2.4);
+    for (let i = 0; i < 16; i++) {
+      ctx.fillStyle = (i + Math.floor(i / 4)) % 2 === 0 ? '#e8ead7' : '#293141';
+      ctx.fillRect(x + (i % 4) * cell, y - 2.4 * scale + Math.floor(i / 4) * cell, cell, cell);
+    }
+  }
 }
