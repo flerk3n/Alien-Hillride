@@ -1,26 +1,30 @@
-# Hill Climb Racing - Manual Control
+# Alien Hillride
 
-A simplified manual control version of the classic Hill Climb Racing game built with p5.js and Box2D physics.
+Drive a rover through six alien terrains, from the rolling Moss Basin to the low-gravity Low Orbit route. The UFO follows your run, calls out risky terrain and reviews your inputs and landing after a crash.
 
-## Features
-- Manual gas and brake pedal controls
-- Realistic physics simulation
-- Randomly generated terrain
-- Distance and speed tracking
-- Game over detection (when driver's head hits the ground)
+## Play locally
+
+With Node.js 20.1 or later, run:
+
+```sh
+npm start
+```
+
+Open [http://localhost:4173](http://localhost:4173). The game has no runtime dependencies or remote services. To publish, serve `index.html`, `src/` and `assets/` together from a static web host.
 
 ## Controls
-- **GAS**: Click and hold the green GAS pedal to accelerate forward
-- **BRAKE**: Click and hold the red BRAKE pedal to brake/reverse
-- **SPACE**: Restart game after game over
 
-## How to Play
-1. Open `index.html` in a web browser
-2. Use the gas pedal to accelerate and climb hills
-3. Try to drive as far as possible without flipping over
-4. Your goal is to maximize distance traveled
+| Action | Keyboard | Touch | Standard controller |
+| --- | --- | --- | --- |
+| Throttle / pitch nose up in the air | Right arrow, D or Space | Right pedal | Right trigger |
+| Brake, reverse from a stop / pitch nose down in the air | Left arrow or A | Left pedal | Left trigger |
+| Pause | Esc or P | Pause button | Start |
+| Retry | R | Retry button | A from results |
 
-## Technical Details
-- Built with p5.js for graphics and Box2D for physics
-- Procedurally generated terrain using Perlin noise
-- Real-time physics simulation at 60 FPS
+Release both pedals to coast. After a crash, use the UFO debrief to review up to four seconds of speed, pitch, tyre contact and pedal input. The cause marker jumps to the moment the spotter used for its diagnosis. Each replay and interpretation is generated on-device. Browser storage keeps your pilot, terrain and route records.
+
+## Development
+
+Run `npm test` for simulation and progress checks and `npm run lint` for JavaScript syntax and whitespace checks. The original game sprites live in `assets/sprites/`. The launch display face is Barlow Condensed under the SIL Open Font License.
+
+See [AGENTS.md](AGENTS.md), the [roadmap](docs/PLAN.md), [decisions](docs/DECISIONS.md) and [handoff](docs/HANDOFF.md).
