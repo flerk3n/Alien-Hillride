@@ -115,3 +115,45 @@ export function diagnose(crash, frames) {
     location,
   };
 }
+
+export class Scout {
+  constructor(car, terrain) {
+    this.x = car.x + 4.8;
+    this.y = car.y - 3.2;
+    this.vx = 0;
+    this.vy = 0;
+    this.bank = 0;
+    this.mode = 'Escort';
+    this.cue = '';
+    this.nextCue = 0;
+    this.terrain = terrain;
+  }
+
+  update(sample, dt, crash) {
+    const look = clamp(sample.vx * .40, -3.4, 9);
+    const ahead = sample.x + look;
+    const grade = this.terrain.slope(ahead);
+    const crest = this.terrain.slope(ahead + 1.4) - this.terrain.slope(ahead - 1.4);
+    this.mode = crash ? 'Inspecting' : sample.airtime > .17 ? 'Tracking' :
+      Math.abs(grade) > .43 || crest > .43 ? 'Scanning' : 'Escort';
+    const tx = crash ? crash.x + 1.2 : sample.x + 3.5 + look;
+    const clearGround = Math.min(this.terrain.height(tx), this.terrain.height(tx + 1), this.terrain.height(tx - 1));
+    const hover = Math.sin(sample.time * 2.8) * .16;
+    const ty = Math.min(clearGround - (crash ? 2.6 : 3.5), sample.y - (crash ? 1.9 : 2.8)) + hover;
+    const followSpeed = clamp((tx - this.x) * 4.4, -28, 34) + (crash ? 0 : sample.vx * .43);
+    this.vx += clamp((followSpeed - this.vx) * 7, -58, 58) * dt;
+    this.vy += clamp((ty - this.y) * 27 - this.vy * 9, -65, 65) * dt;
+    this.x += this.vx * dt;
+    this.y = Math.min(this.y + this.vy * dt, this.terrain.height(this.x) - 1.8);
+    this.bank += (clamp((followSpeed - this.vx) * .028 + this.vx * .009, -.26, .26) - this.bank) * Math.min(1, dt * 6);
+
+    if (crash || sample.time < this.nextCue) return;
+    if (sample.airtime > .23 && sample.tilt > .36) this.cue = 'Nose dropping. Tap throttle.';
+    else if (sample.airtime > .23 && sample.tilt < -.36) this.cue = 'Nose high. Tap brake.';
+    else if (crest > .45 && sample.speed > 30 && sample.contacts) this.cue = 'Crest ahead. Lift early.';
+    else if (grade > .49 && sample.speed > 28 && sample.contacts) this.cue = 'Steep descent. Brake before the drop.';
+    else if (sample.gas > .45 && sample.brake > .45 && sample.contacts) this.cue = 'Release one pedal for more control.';
+    else this.cue = '';
+    if (this.cue) this.nextCue = sample.time + 2.4;
+  }
+}
