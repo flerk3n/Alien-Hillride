@@ -162,4 +162,15 @@ export class VehicleRun {
       }
     }
   }
+
+  sample() {
+    const car = this.car;
+    const slope = this.terrain.slope(car.x);
+    return {
+      ...car, wheels: [...car.wheels], spin: [...car.spin], time: this.time,
+      speed: Math.abs(car.vx) * 3.6, slope, tilt: wrapAngle(car.angle - Math.atan(slope)),
+      section: this.terrain.section(car.x), airtime: this.airtime, landing: this.landing,
+      grip: this.route.grip,
+    };
+  }
 }
