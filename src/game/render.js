@@ -1,4 +1,9 @@
 const names = ['car', 'head', 'sky', 'ufo', 'wheel', 'grass', 'grass2', 'grass3', 'grass4', 'grass5', 'grass6'];
+const starCount = 166;
+const hash = n => {
+  const value = Math.sin(n * 17.147 + .381) * 43758.5453;
+  return value - Math.floor(value);
+};
 
 export function loadSprites() {
   return Promise.all(names.map(name => new Promise(resolve => {
@@ -142,4 +147,89 @@ function drawScout(ctx, scout, scale, image, beam) {
   }
   sprite(ctx, image, -size / 2, -size * .38, size, size * .735);
   ctx.restore();
+}
+
+function ridge(ctx, width, height, base, amplitude, phase, color, camera, sharp) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(0, height);
+  for (let x = 0; x <= width + 10; x += 10) {
+    const t = x / width + phase;
+    const wave = Math.sin(t * 9.8) * .34 + Math.cos(t * 19.8) * .21;
+    const teeth = (hash(Math.floor(t * 19)) - .5) * sharp;
+    const y = base + (wave + teeth) * amplitude + Math.sin(x * .044 + camera) * amplitude * .022;
+    ctx.lineTo(x, y);
+  }
+  ctx.lineTo(width + 10, height);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function atmosphere(ctx, width, height, route, sky, travel, launch = false) {
+  const [top, middle, mist, far, near] = route.colors;
+  const backdrop = ctx.createLinearGradient(0, 0, 0, height);
+  backdrop.addColorStop(0, '#101122');
+  backdrop.addColorStop(.56, top);
+  backdrop.addColorStop(.86, middle);
+  backdrop.addColorStop(1, top);
+  ctx.fillStyle = backdrop;
+  ctx.fillRect(0, 0, width, height);
+  if (sky) {
+    ctx.globalAlpha = .10;
+    ctx.globalCompositeOperation = 'soft-light';
+    ctx.drawImage(sky, 0, 0, width, height);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+  }
+
+  for (let i = 0; i < starCount; i++) {
+    const x = ((hash(i * 2) * width - travel * .7) % width + width) % width;
+    const y = hash(i * 2 + 1) * height * .74;
+    ctx.fillStyle = i % 9 === 0 ? '#eae5f28f' : '#e1d8ef48';
+    ctx.fillRect(x, y, i % 11 === 0 ? 2 : 1, i % 11 === 0 ? 2 : 1);
+  }
+
+  const px = width * (launch ? .59 : .69);
+  const py = height * (launch ? .38 : .32);
+  const radius = Math.min(width * (launch ? .20 : .17), height * .29);
+  const glow = ctx.createRadialGradient(px, py, radius * .78, px, py, radius * 1.62);
+  glow.addColorStop(0, mist + '31');
+  glow.addColorStop(1, mist + '00');
+  ctx.fillStyle = glow;
+  ctx.fillRect(px - radius * 2, py - radius * 2, radius * 4, radius * 4);
+
+  const planet = ctx.createLinearGradient(px - radius, py - radius, px + radius * .45, py + radius);
+  planet.addColorStop(0, mist);
+  planet.addColorStop(.27, middle);
+  planet.addColorStop(.71, top);
+  planet.addColorStop(1, '#151425');
+  ctx.fillStyle = planet;
+  ctx.strokeStyle = mist + '75';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.arc(px, py, radius, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.save();
+  ctx.clip();
+  for (let i = 0; i < 26; i++) {
+    const y = py - radius + i * radius / 12;
+    ctx.strokeStyle = i % 4 ? mist + '13' : mist + '28';
+    ctx.lineWidth = i % 3 === 0 ? 2.3 : 1;
+    ctx.beginPath();
+    ctx.moveTo(px - radius * 1.1, y);
+    ctx.bezierCurveTo(px - radius * .45, y + radius * .27, px + radius * .45, y + radius * .1, px + radius, y - radius * .17);
+    ctx.stroke();
+  }
+  ctx.restore();
+  ctx.strokeStyle = mist + '55';
+  for (let i = 0; i < 2; i++) {
+    ctx.beginPath();
+    ctx.ellipse(px, py + radius * .18, radius * (1.62 + i * .10), radius * (.20 + i * .045),
+      -.29, Math.PI * .05, Math.PI * 1.03);
+    ctx.stroke();
+  }
+
+  ridge(ctx, width, height, height * .66, height * .25, travel * .006 + .71, far, travel, .37);
+  ridge(ctx, width, height, height * .73, height * .28, travel * .009 + .36, near, travel, .26);
 }
