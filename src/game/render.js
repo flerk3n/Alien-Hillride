@@ -1,3 +1,5 @@
+import { clamp } from './routes.js';
+
 const names = ['car', 'head', 'sky', 'ufo', 'wheel', 'grass', 'grass2', 'grass3', 'grass4', 'grass5', 'grass6'];
 const starCount = 166;
 const hash = n => {
@@ -302,5 +304,49 @@ function drawTerrain(ctx, terrain, route, width, height, camera, scale, sprites,
       ctx.lineTo(getX(x) + size * .26, getY(x));
       ctx.fill();
     }
+  }
+}
+
+export class Scene {
+  constructor(canvas, sprites) {
+    this.canvas = canvas;
+    this.layer = document.createElement('canvas');
+    this.sprites = sprites;
+    this.smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+
+  background(ctx, width, height, route, travel, launch) {
+    const offset = launch || !this.smooth ? 0 : Math.floor(travel / 1.4) * 1.4;
+    const key = [width, height, window.devicePixelRatio, route.id, offset, launch].join('/');
+    if (key !== this.backdrop) {
+      const ratio = Math.min(window.devicePixelRatio || 1, 2);
+      const pixelWidth = Math.ceil(width * ratio);
+      const pixelHeight = Math.ceil(height * ratio);
+      if (this.layer.width !== pixelWidth || this.layer.height !== pixelHeight) {
+        this.layer.width = pixelWidth;
+        this.layer.height = pixelHeight;
+      }
+      const layer = this.layer.getContext('2d');
+      layer.setTransform(ratio, 0, 0, ratio, 0, 0);
+      atmosphere(layer, width, height, route, this.sprites.sky, offset, launch);
+      this.backdrop = key;
+    }
+    ctx.drawImage(this.layer, 0, 0, width, height);
+  }
+
+  launch(route, pilot, elapsed) {
+    const { ctx, width, height } = fit(this.canvas);
+    if (!width || !height) return;
+    this.background(ctx, width, height, route, 0, true);
+    const scale = clamp(width / 23, 33, 76);
+    const carX = width * (width < 760 ? .67 : .515);
+    const groundY = height * (width < 760 ? .83 : .81);
+    const terrain = { height(x) { return -.78 * Math.sin(x * .32) + .34 * Math.sin(x * .69) + .028 * x; } };
+    const camera = { x: -carX / scale, y: -groundY / scale };
+    drawTerrain(ctx, terrain, route, width, height, camera, scale, this.sprites, true);
+    const frame = this.smooth ? elapsed : 0;
+    drawScout(ctx, { x: carX + scale * 1.03, y: groundY - scale * 2.91 + Math.sin(frame * 1.9) * 5,
+      bank: -.09 + Math.sin(frame) * .048 }, scale * .81, this.sprites.ufo, true);
+    drawCar(ctx, { x: carX, y: groundY - scale * .84, angle: -.10, wheels: [.54, .58], spin: [.3, .7] }, scale, this.sprites, pilot);
   }
 }
