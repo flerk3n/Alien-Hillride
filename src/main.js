@@ -1,6 +1,9 @@
+import { diagnose, Scout, Telemetry } from './game/coach.js';
 import { fit, loadSprites, pilotArt, Scene } from './game/render.js';
 import { pilots, routes } from './game/routes.js';
-import { routePlot } from './ui/plots.js';
+import { STEP, VehicleRun } from './game/vehicle.js';
+import { Input } from './ui/input.js';
+import { routePlot, tracePlot } from './ui/plots.js';
 import { progressStore } from './ui/storage.js';
 
 const byId = id => document.getElementById(id);
@@ -8,11 +11,40 @@ let storage;
 try { storage = window.localStorage; } catch { /* browser blocks storage */ }
 const progress = progressStore(storage, location.search);
 const selection = progress.state;
+const hangar = byId('hangar');
+const drive = byId('drive');
 const help = byId('controls');
+const pauseDialog = byId('paused');
+const result = byId('result');
+const gas = byId('gas');
+const brake = byId('brake');
+const input = new Input(gas, brake);
+const launchButton = byId('launch-button');
+const replaySlider = byId('replay-position');
+const replayPlay = byId('replay-play');
+const replayCanvas = byId('replay-scene');
+const trace = byId('trace-chart');
 const routeCanvas = byId('route-profile');
+const hudProgress = byId('drive-progress');
 const sprites = await loadSprites();
+const launchScene = new Scene(byId('launch-scene'), sprites);
+const driveScene = new Scene(byId('drive-scene'), sprites);
+const replayScene = new Scene(replayCanvas, sprites);
 const dotButtons = [];
 const pilotButtons = [];
+let view = 'hangar';
+let run;
+let scout;
+let telemetry;
+let report;
+let replayAt = null;
+let replayIndex = 0;
+let crashWait = 0;
+let accumulator = 0;
+let previousTime = performance.now();
+let lastHud = -Infinity;
+let paintedAt = 0;
+let launchKey = '';
 
 function setText(id, text) {
   const element = byId(id);
@@ -51,11 +83,87 @@ function refreshPilots() {
   }
 }
 
+function launch() {
+  if (pauseDialog.open) pauseDialog.close();
+  if (result.open) result.close();
+  hangar.hidden = true;
+  drive.hidden = false;
+  view = 'drive';
+  run = new VehicleRun(routes[selection.route]);
+  scout = new Scout(run.car, run.terrain);
+  telemetry = new Telemetry(run.sample());
+  report = null;
+  replayAt = null;
+  driveScene.camera = null;
+  accumulator = 0;
+  lastHud = -Infinity;
+  input.clear();
+  input.allowed = true;
+  setText('drive-route', run.route.name);
+  hudProgress.setAttribute('aria-valuemax', run.route.distance);
+  refreshHud();
+  byId('drive-tip').hidden = false;
+  byId('pause').focus({ preventScroll: true });
+}
+
+function goHangar() {
+  if (pauseDialog.open) pauseDialog.close();
+  if (result.open) result.close();
+  input.allowed = false;
+  input.clear();
+  view = 'hangar';
+  replayAt = null;
+  drive.hidden = true;
+  hangar.hidden = false;
+  selectRoute(selection.route);
+  refreshPilots();
+  launchButton.focus({ preventScroll: true });
+}
+
+function pause() {
+  if (view !== 'drive') return;
+  view = 'paused';
+  input.allowed = false;
+  input.clear();
+  pauseDialog.showModal();
+  byId('resume').focus();
+}
+
+function resume() {
+  if (view !== 'paused') return;
+  pauseDialog.close();
+  accumulator = 0;
+  view = 'drive';
+  input.allowed = true;
+  byId('pause').focus({ preventScroll: true });
+}
+
+function refreshHud() {
+  const { car, distance, route, time } = run;
+  setText('drive-speed', String(Math.round(Math.abs(car.vx) * 3.6)));
+  setText('drive-distance', Math.floor(distance) + ' / ' + route.distance + ' m');
+  hudProgress.setAttribute('aria-valuenow', String(Math.floor(distance)));
+  hudProgress.firstElementChild.style.width = (distance / route.distance * 100) + '%';
+  setText('scout-state', scout.mode);
+  setText('scout-cue', view === 'impact' ? 'Impact detected. Reviewing the run.' : scout.cue);
+  for (const [pedal, amount] of [[gas, car.gas], [brake, car.brake]]) {
+    pedal.dataset.active = String(amount > .05 && view === 'drive');
+    pedal.style.setProperty('--pedal', (amount * 100).toFixed(1) + '%');
+  }
+  if (time > 7) byId('drive-tip').hidden = true;
+}
+
 function button(id, action) { byId(id).addEventListener('click', action); }
 button('route-prev', () => selectRoute(selection.route - 1));
 button('route-next', () => selectRoute(selection.route + 1));
+button('launch-button', launch);
 button('help-open', () => help.showModal());
 button('help-close', () => help.close());
+button('pause', pause);
+button('resume', resume);
+button('pause-retry', launch);
+button('pause-hangar', goHangar);
+pauseDialog.addEventListener('cancel', event => { event.preventDefault(); resume(); });
 
 for (const [index, route] of routes.entries()) {
   const dot = document.createElement('button');
