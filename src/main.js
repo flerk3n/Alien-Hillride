@@ -287,3 +287,119 @@ for (const [index, pilot] of pilots.entries()) {
   byId('pilots').append(pilotButton);
   pilotButtons.push(pilotButton);
 }
+
+window.addEventListener('keydown', (event) => {
+  if (event.altKey || event.metaKey || event.ctrlKey) return;
+  if (input.keyDown(event.code)) { event.preventDefault(); return; }
+  if (event.repeat) return;
+  if (event.code === 'KeyR' && ['drive', 'paused', 'result'].includes(view)) launch();
+  if ((event.code === 'Escape' || event.code === 'KeyP') && view === 'drive') {
+    event.preventDefault();
+    pause();
+  } else if (event.code === 'KeyP' && view === 'paused') resume();
+  if (event.code === 'KeyN' && view === 'result' && run.finished) nextRoute();
+});
+window.addEventListener('keyup', event => input.keyUp(event.code));
+window.addEventListener('blur', pause);
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+window.addEventListener('resize', () => {
+  if (view === 'hangar') {
+    routePlot(routeCanvas, routes[selection.route]);
+    refreshPilots();
+  }
+  if (view === 'result' && report) setReplayIndex(replayIndex);
+});
+
+function controller(edges) {
+  if (help.open) {
+    if (edges.has(1)) help.close();
+    return;
+  }
+  if (view === 'hangar') {
+    if (edges.has(14)) selectRoute(selection.route - 1);
+    if (edges.has(15)) selectRoute(selection.route + 1);
+    if (edges.has(0)) launch();
+  } else if (view === 'drive' && edges.has(9)) pause();
+  else if (view === 'paused' && (edges.has(9) || edges.has(0))) resume();
+  else if ((view === 'result' || view === 'paused') && edges.has(1)) goHangar();
+  else if (view === 'result' && edges.has(0)) {
+    if (run.finished && selection.route < routes.length - 1) nextRoute();
+    else launch();
+  }
+}
+
+function updateDrive(dt) {
+  accumulator += dt;
+  const pedals = input.read();
+  while (accumulator >= STEP) {
+    run.step(pedals);
+    const sample = run.sample();
+    const ending = !!run.crash || run.finished;
+    if (run.time - telemetry.frames[telemetry.frames.length - 1].time >= .049 || ending) {
+      telemetry.record(sample, ending);
+    }
+    scout.update(sample, STEP, run.crash);
+    accumulator -= STEP;
+    if (run.crash) {
+      view = 'impact';
+      input.allowed = false;
+      input.clear();
+      crashWait = 0;
+      refreshHud();
+      break;
+    }
+    if (run.finished) {
+      refreshHud();
+      showResult();
+      break;
+    }
+  }
+  if (run.time - lastHud >= .075) {
+    lastHud = run.time;
+    refreshHud();
+  }
+}
+
+function tick(time) {
+  const dt = Math.max(0, Math.min(.08, (time - previousTime) / 1000));
+  previousTime = time;
+  controller(input.poll());
+  if (view === 'hangar') {
+    const key = [selection.route, selection.pilot, innerWidth, innerHeight, devicePixelRatio].join('/');
+    if (key !== launchKey || (launchScene.smooth && time - paintedAt >= 29)) {
+      launchScene.launch(routes[selection.route], pilots[selection.pilot], time / 1000);
+      launchKey = key;
+      paintedAt = time;
+    }
+  } else {
+    if (view === 'drive') updateDrive(dt);
+    if (view === 'impact') {
+      crashWait += dt;
+      scout.update(run.sample(), dt, run.crash);
+      if (crashWait >= (driveScene.smooth ? .68 : .12)) showResult();
+    }
+    launchKey = '';
+    const elapsed = time - paintedAt;
+    if (view !== 'result' && (elapsed >= 15 || !driveScene.camera)) {
+      driveScene.render(run, pilots[selection.pilot], scout, Math.min(.08, elapsed / 1000));
+      paintedAt = time;
+    }
+    if (view === 'result' && replayAt !== null) {
+      replayAt += dt * .67;
+      const until = telemetry.frames.findIndex(frame => frame.time >= replayAt);
+      if (until < 0) {
+        setReplayIndex(telemetry.frames.length - 1);
+        replayAt = null;
+        markReplay(false);
+      } else if (until !== replayIndex) setReplayIndex(until);
+    }
+  }
+  requestAnimationFrame(tick);
+}
+
+selectRoute(selection.route);
+selectPilot(selection.pilot);
+refreshPilots();
+setText('launch-label', 'Start run');
+launchButton.disabled = false;
+requestAnimationFrame(tick);
