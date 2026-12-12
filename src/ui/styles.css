@@ -83,3 +83,29 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--lime); outl
 .quick-keys > div { display: flex; align-items: center; gap: 6px; }
 kbd { display: inline-grid; place-items: center; min-width: 26px; min-height: 25px; border: 1px solid #ffffff35; border-radius: 4px; padding: 2px 5px; color: var(--text); font: 650 .76rem system-ui, sans-serif; font-variant-numeric: tabular-nums; }
 .noscript { padding: 24px; }
+#drive { position: fixed; inset: 0; overflow: hidden; touch-action: none; overscroll-behavior: none; background: #171727; }
+.hud { position: absolute; inset: max(16px, env(safe-area-inset-top)) max(17px, env(safe-area-inset-right)) auto max(17px, env(safe-area-inset-left)); display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; pointer-events: none; }
+.drive-status, .scout-message { border: 1px solid var(--line); background: #131522ed; border-radius: 9px; }
+.drive-status { padding: 11px 13px; width: min(252px, 67vw); min-width: 190px; }
+.drive-route { display: flex; gap: 7px; align-items: center; color: var(--lime); text-transform: uppercase; font-size: .74rem; font-weight: 800; letter-spacing: .07em; }
+.drive-route svg { width: 17px; height: 17px; }
+.hud-numbers { display: flex; align-items: baseline; gap: 4px; font-variant-numeric: tabular-nums; padding-block: 2px 5px; }
+#drive-speed { font-size: 1.8rem; font-weight: 800; line-height: 1.2; }
+#drive-distance { margin-left: auto; color: var(--metric); white-space: nowrap; }
+.units, #drive-distance { font-size: .76rem; }
+.progress { height: 4px; border-radius: 2px; background: #ffffff2d; overflow: hidden; }
+.progress div { height: inherit; width: 0; background: var(--lime); }
+.pause-button { pointer-events: auto; }
+.scout-message { position: absolute; top: max(112px, calc(env(safe-area-inset-top) + 103px)); left: max(17px, env(safe-area-inset-left)); display: flex; align-items: flex-start; gap: 8px; padding: 7px 10px; max-width: min(296px, 84vw); pointer-events: none; }
+.scout-message img { object-fit: contain; }
+.scout-message strong { font-size: .77rem; }
+.scout-message span { color: var(--lime); font-size: .67rem; margin-left: 8px; }
+.scout-message p { font-size: .81rem; margin-top: 2px; }
+.scout-message p:empty { display: none; }
+.pedals { position: absolute; bottom: max(17px, env(safe-area-inset-bottom)); left: max(17px, env(safe-area-inset-left)); right: max(17px, env(safe-area-inset-right)); display: flex; align-items: flex-end; justify-content: space-between; gap: 15px; pointer-events: none; }
+.pedal { position: relative; display: inline-flex; justify-content: center; align-items: center; gap: 7px; min-width: 112px; width: 145px; height: 62px; overflow: hidden; border: 1px solid #a9a5c2; border-radius: 10px; background: #1d1b30f1; font-size: .9rem; font-weight: 800; pointer-events: auto; user-select: none; touch-action: none; }
+.pedal-gas { color: var(--lime); border-color: #def59dc4; background: #2b3527f1; }
+.pedal i { position: absolute; inset: auto auto 0 0; height: 4px; width: var(--pedal, 0%); background: currentColor; }
+.pedal[data-active="true"] { background: #58506b; }
+.pedal-gas[data-active="true"] { background: #516842; }
+#drive-tip { font-size: .78rem; color: #e4e0eb; text-align: center; margin-bottom: 5px; text-shadow: 0 1px 4px #000; }
