@@ -7,6 +7,8 @@ export class Input {
   constructor(gas, brake) {
     this.keys = new Set();
     this.held = { gas: new Set(), brake: new Set() };
+    this.previous = new Set();
+    this.pad = null;
     this.allowed = false;
     this.bindPedal(gas, 'gas');
     this.bindPedal(brake, 'brake');
@@ -48,13 +50,35 @@ export class Input {
     this.keys.clear();
     this.held.gas.clear();
     this.held.brake.clear();
+    this.pad = null;
+  }
+
+  poll() {
+    try {
+      this.pad = Array.from(navigator.getGamepads?.() || []).find(gamepad => gamepad?.connected && gamepad.mapping === 'standard');
+    } catch {
+      this.pad = null;
+    }
+    const pressed = new Set();
+    const edges = new Set();
+    for (const index of [0, 1, 9, 14, 15]) {
+      if (this.pad?.buttons[index]?.pressed) {
+        pressed.add(index);
+        if (!this.previous.has(index)) edges.add(index);
+      }
+    }
+    this.previous = pressed;
+    return edges;
   }
 
   read() {
+    const axes = { gas: Math.max(0, this.pad?.axes[0] || 0), brake: Math.max(0, -(this.pad?.axes[0] || 0)) };
     const values = { gas: 0, brake: 0 };
-    for (const action of ['gas', 'brake']) {
-      if (this.held[action].size ||
+    for (const [action, trigger, digital] of [['gas', 7, 15], ['brake', 6, 14]]) {
+      if (this.held[action].size || this.pad?.buttons[digital]?.pressed ||
         this.keys.has(action === 'gas' ? 'EnterGas' : 'EnterBrake')) values[action] = 1;
+      const analog = Math.max(axes[action] > .24 ? axes[action] : 0, this.pad?.buttons[trigger]?.value || 0);
+      if (analog > .08) values[action] = Math.max(values[action], analog);
     }
     for (const code of this.keys) {
       const action = actionFor.get(code);
