@@ -6,6 +6,9 @@ const radius = .34;
 const rest = .59;
 const travel = .31;
 const inertia = .96;
+const rider = [-.10, -.74];
+const hull = [[-1.18, -.10], [-1.16, .25], [.03, .29], [1.18, .23], [1.21, -.13]];
+
 function approach(current, target, rate, dt) {
   return current + clamp(target - current, -rate * dt, rate * dt);
 }
@@ -123,6 +126,40 @@ export class VehicleRun {
     }
     this.distance = Math.max(this.distance, Math.min(route.distance, car.x));
     this.maxSpeed = Math.max(this.maxSpeed, Math.abs(car.vx) * 3.6);
+    this.checkContact();
     this.finished = !this.crash && car.x >= route.distance;
+  }
+
+  checkContact() {
+    const car = this.car;
+    const c = Math.cos(car.angle);
+    const s = Math.sin(car.angle);
+    const points = [
+      { kind: 'helmet', point: rider, buffer: .17 },
+      ...hull.map((point, index) => ({ kind: index >= 3 ? 'nose' : index < 2 ? 'rear' : 'chassis', point, buffer: 0 })),
+    ];
+    for (const { kind, point, buffer } of points) {
+      const arm = offset(...point, c, s);
+      const x = car.x + arm.x;
+      const y = car.y + arm.y;
+      const slope = this.terrain.slope(x);
+      const length = Math.hypot(1, slope);
+      const penetration = (y - this.terrain.height(x)) / length + buffer;
+      if (penetration < 0) continue;
+      const vx = car.vx - arm.y * car.omega;
+      const vy = car.vy + arm.x * car.omega;
+      const severity = (vy - vx * slope) / length;
+      if (kind === 'helmet' || severity > 5.3 || (Math.abs(car.angle) > 1.32 && penetration > .07)) {
+        this.crash = { kind, x, y: this.terrain.height(x), severity: Math.max(0, severity) };
+        return;
+      }
+      // Resolve gentle bottoming out without turning it into a crash.
+      car.y -= Math.min(.09, penetration * length * .55);
+      if (severity > 0) {
+        car.vx += severity * slope / length * .3;
+        car.vy -= severity / length * .35;
+        car.omega *= .87;
+      }
+    }
   }
 }
