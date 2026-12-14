@@ -1,7 +1,7 @@
 import { readFile, readdir } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 
-const folders = ['src', 'test', 'scripts'];
+const folders = ['src', 'api', 'server', 'test', 'scripts'];
 for (const folder of folders) {
   for (const file of await readdir(folder, { recursive: true })) {
     if (!file.endsWith('.js')) continue;

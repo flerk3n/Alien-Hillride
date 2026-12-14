@@ -27,7 +27,10 @@
   <main id="hangar">
     <header class="topbar">
       <div class="wordmark"><svg class="icon"><use href="#icon-orbit"/></svg><span>Alien Hillride</span></div>
-      <button type="button" id="help-open" class="quiet-button"><svg class="icon"><use href="#icon-keys"/></svg> Controls</button>
+      <div class="topbar-actions">
+        <button type="button" id="player-open" class="quiet-button">Join leaderboard</button>
+        <button type="button" id="help-open" class="quiet-button"><svg class="icon"><use href="#icon-keys"/></svg> Controls</button>
+      </div>
     </header>
     <div class="launch">
       <canvas id="launch-scene" class="scene" aria-hidden="true"></canvas>
@@ -39,6 +42,7 @@
           <button type="button" class="primary launch-button" id="launch-button" disabled>
             <svg class="icon"><use href="#icon-play"/></svg><span id="launch-label">Starting up</span><svg class="icon launch-arrow"><use href="#icon-arrow"/></svg>
           </button>
+          <p id="race-status" class="race-status" aria-live="polite"></p>
         </section>
         <section class="route-panel" aria-labelledby="route-select-title">
           <div class="panel-top"><h2 id="route-select-title">Select terrain</h2><span id="route-index"></span></div>
@@ -49,7 +53,7 @@
             <dl class="route-specs">
               <div><dt>Distance</dt><dd id="route-distance"></dd></div>
               <div><dt>Surface</dt><dd id="route-surface"></dd></div>
-              <div><dt id="route-best-label">Best run</dt><dd id="route-best"></dd></div>
+              <div><dt>Your best</dt><dd id="route-best"></dd></div>
             </dl>
           </div>
           <div class="route-navigation">
@@ -57,6 +61,7 @@
             <div id="route-dots" class="route-dots" aria-label="Terrains"></div>
             <button id="route-next" class="icon-button" type="button" aria-label="Next terrain"><svg class="icon"><use href="#icon-right"/></svg></button>
           </div>
+          <button id="leaderboard-open" type="button" class="quiet-button board-open">View leaderboard <svg class="icon"><use href="#icon-arrow"/></svg></button>
         </section>
       </div>
     </div>
@@ -92,6 +97,61 @@
     </div>
   </main>
 
+  <dialog id="player" class="sheet" aria-labelledby="player-title">
+    <div class="sheet-title"><h2 id="player-title">Join leaderboard</h2><button type="button" class="icon-button" id="player-close" aria-label="Close player"><svg class="icon"><use href="#icon-close"/></svg></button></div>
+    <form id="player-form" class="player-form">
+      <p id="player-intro">Choose a unique username to rank your finished runs.</p>
+      <label for="player-name">Username</label>
+      <input id="player-name" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20" minlength="3" pattern="[A-Za-z0-9_]{3,20}" required aria-describedby="username-hint">
+      <p id="username-hint" class="field-hint">3–20 letters, numbers, or underscores.</p>
+      <div id="recovery-field" hidden>
+        <label for="player-code">Recovery code</label>
+        <input id="player-code" name="code" type="password" autocomplete="current-password" maxlength="32" spellcheck="false">
+      </div>
+      <div class="sheet-actions">
+        <button id="player-submit" type="submit" class="primary">Claim username</button>
+        <button id="player-switch" type="button" class="quiet-button">Returning player</button>
+      </div>
+    </form>
+    <div id="player-recovery" class="player-form" hidden>
+      <p>Keep this recovery code somewhere private. Use it with your username to sign in on another device.</p>
+      <label for="new-player-code">Your recovery code</label>
+      <input id="new-player-code" type="text" readonly>
+      <div class="sheet-actions">
+        <button id="player-continue" type="button" class="primary">Continue</button>
+        <button id="player-copy" type="button" class="quiet-button">Copy code</button>
+      </div>
+    </div>
+    <div id="player-session" class="player-form" hidden>
+      <p id="player-session-name"></p>
+      <div class="sheet-actions"><button id="player-sign-out" type="button" class="quiet-button">Sign out</button></div>
+    </div>
+    <p class="online-notice" id="player-status" role="status"></p>
+    <button id="practice-start" type="button" class="quiet-button practice-start">Play practice run</button>
+  </dialog>
+
+  <dialog id="leaderboard" class="sheet board-sheet" aria-labelledby="leaderboard-title">
+    <div class="sheet-title"><h2 id="leaderboard-title">Leaderboard</h2><button type="button" class="icon-button" id="leaderboard-close" aria-label="Close leaderboard"><svg class="icon"><use href="#icon-close"/></svg></button></div>
+    <div class="board-toolbar">
+      <div><label for="board-route">Terrain</label><select id="board-route"></select></div>
+      <button type="button" id="board-refresh" class="quiet-button">Refresh</button>
+    </div>
+    <p id="board-status" class="online-notice" role="status"></p>
+    <p id="board-personal" class="board-personal" hidden></p>
+    <div id="board-results" hidden>
+      <table class="rank-table">
+        <caption class="visually-hidden">Fastest verified finishes for the selected terrain</caption>
+        <thead><tr><th scope="col">Rank</th><th scope="col">Driver</th><th scope="col" class="rank-time" aria-sort="ascending">Time</th><th scope="col">Set on</th></tr></thead>
+        <tbody id="board-rows"></tbody>
+      </table>
+      <div class="board-pages" id="board-pages" hidden>
+        <button id="board-prev" type="button" class="icon-button" aria-label="Previous leaderboard page"><svg class="icon"><use href="#icon-left"/></svg></button>
+        <span id="board-page"></span>
+        <button id="board-next" type="button" class="icon-button" aria-label="Next leaderboard page"><svg class="icon"><use href="#icon-right"/></svg></button>
+      </div>
+    </div>
+  </dialog>
+
   <dialog id="controls" class="sheet" aria-labelledby="controls-title">
     <div class="sheet-title"><h2 id="controls-title">Controls</h2><button type="button" class="icon-button" id="help-close" aria-label="Close controls"><svg class="icon"><use href="#icon-close"/></svg></button></div>
     <dl class="control-list">
@@ -113,6 +173,7 @@
     <div class="result-top">
       <div class="sheet-title"><h2 id="result-title" tabindex="-1"></h2></div>
       <p id="result-score"></p>
+      <p id="result-ranking" class="online-notice" role="status"></p>
     </div>
     <div id="crash-report">
       <div class="report-grid">
@@ -140,6 +201,8 @@
       <button type="button" class="primary" id="result-next">Next terrain <svg class="icon"><use href="#icon-arrow"/></svg></button>
       <button type="button" class="primary" id="result-retry">Retry terrain <svg class="icon"><use href="#icon-arrow"/></svg></button>
       <button type="button" class="quiet-button" id="result-hangar">Back to hangar</button>
+      <button type="button" class="quiet-button" id="result-leaderboard" hidden>Leaderboard</button>
+      <button type="button" class="quiet-button" id="result-save" hidden>Retry saving</button>
     </div>
   </dialog>
 </body>

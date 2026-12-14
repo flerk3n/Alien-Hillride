@@ -1,16 +1,18 @@
 import { diagnose, Scout, Telemetry } from './game/coach.js';
+import { captureInput, formatTime, MAX_TICKS, playbackInput, recordInput } from './game/ranked.js';
 import { fit, loadSprites, pilotArt, Scene } from './game/render.js';
 import { pilots, routes } from './game/routes.js';
 import { STEP, VehicleRun } from './game/vehicle.js';
 import { Input } from './ui/input.js';
 import { routePlot, tracePlot } from './ui/plots.js';
-import { progressStore } from './ui/storage.js';
+import { onlineRankings } from './ui/leaderboard.js';
+import { preferences } from './ui/storage.js';
 
 const byId = id => document.getElementById(id);
 let storage;
 try { storage = window.localStorage; } catch { /* browser blocks storage */ }
-const progress = progressStore(storage, location.search);
-const selection = progress.state;
+const playerPreferences = preferences(storage, location.search);
+const selection = playerPreferences.state;
 const hangar = byId('hangar');
 const drive = byId('drive');
 const help = byId('controls');
@@ -45,6 +47,29 @@ let previousTime = performance.now();
 let lastHud = -Infinity;
 let paintedAt = 0;
 let launchKey = '';
+let rankedDriver = null;
+let tape;
+let recordedTicks;
+let bestRequest = 0;
+let pendingFinish;
+let onlineAvailable = true;
+const online = onlineRankings({ routes, launch, profileChanged });
+
+function profileChanged() {
+  onlineAvailable = true;
+  setText('race-status', online.profile ? 'Ranked as @' + online.profile.username : '');
+  refreshBest();
+}
+
+async function refreshBest() {
+  const requestId = ++bestRequest;
+  setText('route-best', '—');
+  if (!online.profile) return;
+  try {
+    const best = await online.personal(routes[selection.route].id);
+    if (best && requestId === bestRequest) setText('route-best', formatTime(best.timeMs));
+  } catch { /* The leaderboard itself exposes the retry and error state. */ }
+}
 
 function setText(id, text) {
   const element = byId(id);
@@ -54,24 +79,22 @@ function setText(id, text) {
 function selectRoute(index) {
   selection.route = (index + routes.length) % routes.length;
   const route = routes[selection.route];
-  const record = progress.get(route);
   setText('route-index', String(selection.route + 1).padStart(2, '0') + ' / ' + String(routes.length).padStart(2, '0'));
   setText('route-name', route.name);
   setText('route-difficulty', route.difficulty);
   setText('route-description', route.description);
   setText('route-distance', route.distance + ' m');
   setText('route-surface', route.surface);
-  setText('route-best-label', record.time ? 'Best time' : 'Best run');
-  setText('route-best', record.time ? record.time.toFixed(1) + ' s' : record.best > 0 ? Math.floor(record.best) + ' m' : '—');
+  refreshBest();
   dotButtons.forEach((button, i) => button.setAttribute('aria-pressed', String(selection.route === i)));
   routePlot(routeCanvas, route);
-  progress.save();
+  playerPreferences.save();
 }
 
 function selectPilot(index) {
   selection.pilot = index;
   pilotButtons.forEach((button, i) => button.setAttribute('aria-pressed', String(index === i)));
-  progress.save();
+  playerPreferences.save();
 }
 
 function refreshPilots() {
@@ -83,7 +106,11 @@ function refreshPilots() {
   }
 }
 
-function launch() {
+function launch(driver = rankedDriver) {
+  rankedDriver = driver;
+  tape = driver ? [] : null;
+  recordedTicks = 0;
+  pendingFinish = null;
   if (pauseDialog.open) pauseDialog.close();
   if (result.open) result.close();
   hangar.hidden = true;
@@ -99,7 +126,7 @@ function launch() {
   lastHud = -Infinity;
   input.clear();
   input.allowed = true;
-  setText('drive-route', run.route.name);
+  setText('drive-route', run.route.name + (rankedDriver ? ' · Ranked' : ' · Practice'));
   hudProgress.setAttribute('aria-valuemax', run.route.distance);
   refreshHud();
   byId('drive-tip').hidden = false;
@@ -183,15 +210,18 @@ function showResult() {
   input.allowed = false;
   input.clear();
   const complete = run.finished;
-  const record = progress.record(run.route, run.distance, complete ? run.time : null);
   setText('result-title', complete ? 'Route complete' : 'Run ended');
   const summary = complete
-    ? [run.route.name, run.time.toFixed(1) + ' s', 'Best ' + record.time.toFixed(1) + ' s', 'Top speed ' + Math.round(run.maxSpeed) + ' km/h']
-    : [run.route.name, Math.floor(run.distance) + ' / ' + run.route.distance + ' m', 'Best ' + Math.floor(record.best) + ' m'];
+    ? [run.route.name, formatTime(Math.round(run.time * 1000)), 'Top speed ' + Math.round(run.maxSpeed) + ' km/h']
+    : [run.route.name, Math.floor(run.distance) + ' / ' + run.route.distance + ' m'];
   if (complete && run.longestAir >= .45) summary.push('Longest jump ' + run.longestAir.toFixed(1) + ' s');
   if (complete && run.flips) summary.push(run.flips + (run.flips === 1 ? ' clean flip' : ' clean flips'));
   setText('result-score', summary.join(' · '));
   byId('crash-report').hidden = complete;
+  byId('result-leaderboard').hidden = !complete;
+  byId('result-save').hidden = true;
+  setText('result-ranking', '');
+  byId('result-ranking').dataset.error = 'false';
   const hasNext = complete && selection.route < routes.length - 1;
   const next = byId('result-next');
   const retry = byId('result-retry');
@@ -222,6 +252,34 @@ function showResult() {
   (complete ? (hasNext ? next : retry) : byId('result-title')).focus({ preventScroll: true });
   result.scrollTop = 0;
   if (!complete) setReplayIndex(telemetry.frames.length - 1);
+  else if (!rankedDriver) setText('result-ranking', 'Practice finish · Unranked');
+  else if (!tape) setText('result-ranking', 'This run exceeded the 10-minute ranked time limit.');
+  else {
+    pendingFinish = { route: run.route.id, driver: rankedDriver, tape };
+    saveFinish();
+  }
+}
+
+async function saveFinish() {
+  const attempt = pendingFinish;
+  if (!attempt) return;
+  const retry = byId('result-save');
+  retry.hidden = true;
+  byId('result-ranking').dataset.error = 'false';
+  setText('result-ranking', 'Verifying your finish…');
+  try {
+    const submitted = await online.finish(attempt.route, attempt.driver, attempt.tape);
+    if (pendingFinish !== attempt || view !== 'result') return;
+    pendingFinish = null;
+    const best = submitted.personal;
+    setText('result-ranking', (submitted.improved ? 'New personal best' : 'Personal best') +
+      ' · Rank #' + best.rank + ' · ' + formatTime(best.timeMs));
+  } catch (error) {
+    if (pendingFinish !== attempt || view !== 'result') return;
+    byId('result-ranking').dataset.error = 'true';
+    setText('result-ranking', error.message);
+    retry.hidden = Number.isInteger(error.status) && error.status < 500;
+  }
 }
 
 function nextRoute() {
@@ -233,14 +291,17 @@ function nextRoute() {
 function button(id, action) { byId(id).addEventListener('click', action); }
 button('route-prev', () => selectRoute(selection.route - 1));
 button('route-next', () => selectRoute(selection.route + 1));
-button('launch-button', launch);
+button('launch-button', () => online.start());
+button('leaderboard-open', () => online.open(routes[selection.route].id));
+button('result-leaderboard', () => online.open(run.route.id));
+button('result-save', saveFinish);
 button('help-open', () => help.showModal());
 button('help-close', () => help.close());
 button('pause', pause);
 button('resume', resume);
-button('pause-retry', launch);
+button('pause-retry', () => launch());
 button('pause-hangar', goHangar);
-button('result-retry', launch);
+button('result-retry', () => launch());
 button('result-next', nextRoute);
 button('result-hangar', goHangar);
 button('replay-cause', () => {
@@ -289,7 +350,7 @@ for (const [index, pilot] of pilots.entries()) {
 }
 
 window.addEventListener('keydown', (event) => {
-  if (event.altKey || event.metaKey || event.ctrlKey) return;
+  if (event.altKey || event.metaKey || event.ctrlKey || byId('leaderboard').open) return;
   if (input.keyDown(event.code)) { event.preventDefault(); return; }
   if (event.repeat) return;
   if (event.code === 'KeyR' && ['drive', 'paused', 'result'].includes(view)) launch();
@@ -311,6 +372,7 @@ window.addEventListener('resize', () => {
 });
 
 function controller(edges) {
+  if (!edges.size || online.handleController(edges)) return;
   if (help.open) {
     if (edges.has(1)) help.close();
     return;
@@ -318,7 +380,10 @@ function controller(edges) {
   if (view === 'hangar') {
     if (edges.has(14)) selectRoute(selection.route - 1);
     if (edges.has(15)) selectRoute(selection.route + 1);
-    if (edges.has(0)) launch();
+    if (edges.has(0)) {
+      if (onlineAvailable) online.start();
+      else launch(null);
+    }
   } else if (view === 'drive' && edges.has(9)) pause();
   else if (view === 'paused' && (edges.has(9) || edges.has(0))) resume();
   else if ((view === 'result' || view === 'paused') && edges.has(1)) goHangar();
@@ -330,8 +395,12 @@ function controller(edges) {
 
 function updateDrive(dt) {
   accumulator += dt;
-  const pedals = input.read();
+  const inputState = input.read();
+  const captured = tape ? captureInput(inputState) : null;
+  const pedals = captured ? playbackInput(...captured) : inputState;
   while (accumulator >= STEP) {
+    if (tape && ++recordedTicks > MAX_TICKS) tape = null;
+    if (tape) recordInput(tape, ...captured);
     run.step(pedals);
     const sample = run.sample();
     const ending = !!run.crash || run.finished;
@@ -402,4 +471,8 @@ selectPilot(selection.pilot);
 refreshPilots();
 setText('launch-label', 'Start run');
 launchButton.disabled = false;
+online.initialize().then(available => {
+  onlineAvailable = available;
+  if (!available) setText('race-status', 'Online rankings unavailable · Practice runs available');
+});
 requestAnimationFrame(tick);

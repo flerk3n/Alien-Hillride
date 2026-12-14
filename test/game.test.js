@@ -3,7 +3,7 @@ import test from 'node:test';
 import { diagnose, Scout, Telemetry } from '../src/game/coach.js';
 import { clamp, routes, wrapAngle } from '../src/game/routes.js';
 import { VehicleRun } from '../src/game/vehicle.js';
-import { progressStore } from '../src/ui/storage.js';
+import { preferences } from '../src/ui/storage.js';
 
 const gas = { gas: 1, brake: 0 };
 const brake = { gas: 0, brake: 1 };
@@ -112,23 +112,20 @@ test('scout leads a moving rover, stays above terrain and approaches a crash', (
   assert.equal(scout.mode, 'Inspecting');
 });
 
-test('progress merges valid old scores and keeps best finish times', () => {
-  const saved = new Map([['levelBestScores', '[20,32]'], ['bestScore_level_0', '4237'],
-    ['bestScore_level_3', 'NaN'], ['hillClimbCurrentLevel', '2']]);
+test('preferences retain terrain and pilot without writing scores to the browser', () => {
+  const saved = new Map([['hillClimbCurrentLevel', '2']]);
   const storage = { getItem: key => saved.get(key), setItem: (key, value) => saved.set(key, value) };
-  const progress = progressStore(storage, '?continue=true');
-  assert.equal(progress.state.route, 2);
-  assert.equal(progress.get(routes[0]).best, 42.37);
-  assert.equal(progress.get(routes[1]).best, 32);
-  assert.equal(progress.get(routes[3]).best, 0);
-  progress.record(routes[0], 100, 17);
-  progress.record(routes[0], 100, 22);
-  progress.record(routes[0], 25, 4);
-  progress.state.pilot = 3;
-  progress.save();
-  const reopened = progressStore(storage);
-  assert.equal(reopened.state.pilot, 3);
-  assert.deepEqual(reopened.get(routes[0]), { best: 100, time: 17 });
+  const settings = preferences(storage, '?continue=true');
+  assert.equal(settings.state.route, 2);
+  const previous = { route: routes[2].id, pilot: 'pip', records: { moss: { best: 100, time: 27 } } };
+  saved.set('alienHillride.v2', JSON.stringify(previous));
+  const migrated = preferences(storage);
+  assert.equal(migrated.state.route, 2);
+  migrated.state.pilot = 3;
+  migrated.save();
+  assert.deepEqual(preferences(storage).state, { route: 2, pilot: 3 });
+  assert.deepEqual(JSON.parse(saved.get('alienHillride.settings')), { route: routes[2].id, pilot: 'mote' });
+  assert.deepEqual(JSON.parse(saved.get('alienHillride.v2')), previous);
   const blocked = { getItem() { throw Error(); }, setItem() { throw Error(); } };
-  assert.equal(progressStore(blocked).record(routes[0], 22, null).best, 22);
+  assert.doesNotThrow(() => preferences(blocked).save());
 });
