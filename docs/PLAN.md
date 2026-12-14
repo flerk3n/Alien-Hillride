@@ -16,7 +16,13 @@
 - [ ] Verify Firefox and test touch and controllers on physical devices.
 - [ ] Tune harder route profiles and coaching thresholds from playtest findings.
 
-## Milestone 3 — Publishing
+## Milestone 3 — Online rankings
 
-- [ ] Choose a static host and verify a production launch URL.
+- [x] Claim a unique username and recover access on another device.
+- [x] Rank verified finish times independently for all six terrains.
+- [x] Store ranked records exclusively in private Vercel Blob and isolate deployment environments.
+
+## Milestone 4 — Publishing
+
+- [ ] Promote the Vercel preview and verify the production launch URL.
 - [ ] Revisit additional progression only after playtest results.
